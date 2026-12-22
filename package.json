@@ -1,0 +1,13 @@
+{
+  "name": "ajochain",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm --filter @ajochain/web dev",
+    "build": "pnpm --filter @ajochain/web build",
+    "typecheck": "pnpm -r typecheck",
+    "contract:test": "cargo test --manifest-path contracts/ajo-circle/Cargo.toml",
+    "contract:build": "stellar contract build --manifest-path contracts/ajo-circle/Cargo.toml"
+  }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "ajo-circle"
+version = "0.1.0"
+edition = "2021"
+description = "AjoChain rotating savings circle (Ajo/Esusu) Soroban smart contract"
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }
