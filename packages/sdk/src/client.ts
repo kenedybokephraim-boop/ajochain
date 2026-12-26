@@ -14,8 +14,10 @@ import type {
   CircleStatus,
   CreateCircleParams,
   MemberState,
+  ReceiptLink,
   StellarNetwork,
 } from "./types";
+import { getStellarExpertTxUrl } from "./receipts";
 
 const DEFAULT_RPC: Record<StellarNetwork, string> = {
   testnet: "https://soroban-testnet.stellar.org",
@@ -83,6 +85,52 @@ export class AjoChainClient {
     return this.buildCallXdr(caller, "slash_and_advance", [
       nativeToScVal(circleId, { type: "u64" }),
     ]);
+  }
+
+  /**
+   * Submit a signed transaction XDR to Soroban RPC and poll until confirmed or failed.
+   * Accepts either a raw base64 XDR string or a Freighter-style `{ signedTxXdr }` object.
+   */
+  async submitTransaction(
+    signedXdr: string | { signedTxXdr: string },
+    maxAttempts = 20
+  ): Promise<ReceiptLink> {
+    const xdrString =
+      typeof signedXdr === "string" ? signedXdr : signedXdr?.signedTxXdr;
+    if (typeof xdrString !== "string" || !xdrString.trim()) {
+      throw new Error("Invalid signed XDR payload: expected a non-empty base64 string.");
+    }
+
+    const tx = TransactionBuilder.fromXDR(xdrString, this.networkPassphrase);
+    const sendRes = await this.server.sendTransaction(tx);
+
+    if (sendRes.status === "ERROR") {
+      throw new Error(
+        `Soroban rejected transaction ${sendRes.hash}: ${JSON.stringify(sendRes.errorResult ?? "unknown error")}`
+      );
+    }
+    if (sendRes.status !== "PENDING" && sendRes.status !== "DUPLICATE") {
+      throw new Error(`Unexpected Soroban submission status: ${sendRes.status}`);
+    }
+
+    for (let i = 0; i < maxAttempts; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      const txRes = await this.server.getTransaction(sendRes.hash);
+      if (txRes.status === SorobanRpc.Api.GetTransactionStatus.SUCCESS) {
+        return {
+          txHash: sendRes.hash,
+          explorerUrl: getStellarExpertTxUrl(sendRes.hash, this.network),
+          network: this.network,
+        };
+      }
+      if (txRes.status === SorobanRpc.Api.GetTransactionStatus.FAILED) {
+        throw new Error(`Transaction ${sendRes.hash} failed on-chain.`);
+      }
+    }
+
+    throw new Error(
+      `Timed out waiting for confirmation of ${sendRes.hash}. Check Stellar Expert.`
+    );
   }
 
   // --- Read-only Soroban simulations ---

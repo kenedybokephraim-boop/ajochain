@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Circle } from "@ajochain/sdk";
+import { formatTokenAmount, type Circle } from "@ajochain/sdk";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
 import { CircleOverviewCard } from "@/components/CircleOverviewCard";
 import { PayoutQueue, type QueueMemberRow } from "@/components/PayoutQueue";
 import { ReceiptFeed, type ReceiptItem } from "@/components/ReceiptFeed";
 import {
+  INITIAL_LIVE_RECEIPTS,
   getAjoClient,
+  loadStoredReceipts,
+  prependStoredReceipt,
   signTransactionXdr,
+  submitSignedXdr,
   type ConnectedWallet,
 } from "@/lib/stellar";
 
@@ -41,30 +45,18 @@ const DEMO_ROWS: QueueMemberRow[] = DEMO_CIRCLE.members.map((address, i) => ({
   missedRounds: 0,
 }));
 
-const DEMO_RECEIPTS: ReceiptItem[] = [
-  {
-    txHash: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    label: "Round 1 Payout",
-    actor: DEMO_CIRCLE.members[0],
-    amount: "400.00 USDC",
-    timestamp: "2 days ago",
-  },
-  {
-    txHash: "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
-    label: "Round 2 Contribution",
-    actor: DEMO_CIRCLE.members[1],
-    amount: "100.00 USDC",
-    timestamp: "3 hours ago",
-  },
-];
-
 export default function DashboardPage() {
   const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
   const [circle, setCircle] = useState<Circle>(DEMO_CIRCLE);
   const [rows, setRows] = useState<QueueMemberRow[]>(DEMO_ROWS);
+  const [receipts, setReceipts] = useState<ReceiptItem[]>(INITIAL_LIVE_RECEIPTS);
   const [isLiveOnChain, setIsLiveOnChain] = useState(false);
   const [contributing, setContributing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setReceipts(loadStoredReceipts());
+  }, []);
 
   useEffect(() => {
     const client = getAjoClient();
@@ -126,9 +118,20 @@ export default function DashboardPage() {
         circle.id,
         wallet.address
       );
+      setStatusMessage(`Waiting for ${wallet.label} signature…`);
       const signedXdr = await signTransactionXdr(unsignedXdr, wallet.mode);
+      setStatusMessage("Submitting contribution to Stellar Testnet…");
+      const receipt = await submitSignedXdr(client, signedXdr);
+      const updated = prependStoredReceipt({
+        txHash: receipt.txHash,
+        label: `Round ${circle.currentRound} Contribution`,
+        actor: wallet.address,
+        amount: `${formatTokenAmount(circle.contributionAmount)} USDC`,
+        timestamp: "Just now",
+      });
+      setReceipts(updated);
       setStatusMessage(
-        `Signed XDR ready (${signedXdr.slice(0, 18)}…) — submit via Soroban RPC.`
+        `Contribution confirmed! Tx: ${receipt.txHash} (${receipt.explorerUrl})`
       );
     } catch (e) {
       setStatusMessage(
@@ -172,7 +175,7 @@ export default function DashboardPage() {
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <PayoutQueue rows={rows} currentRound={circle.currentRound} />
-        <ReceiptFeed items={DEMO_RECEIPTS} />
+        <ReceiptFeed items={receipts} />
       </div>
     </div>
   );

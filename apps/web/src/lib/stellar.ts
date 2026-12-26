@@ -1,4 +1,4 @@
-import { AjoChainClient } from "@ajochain/sdk";
+import { AjoChainClient, type ReceiptLink } from "@ajochain/sdk";
 
 export type WalletMode = "passkey" | "freighter";
 
@@ -81,4 +81,68 @@ export async function signTransactionXdr(
   throw new Error(
     "Passkey Kit signing not configured yet — add NEXT_PUBLIC_PASSKEY_WASM_HASH in .env.local."
   );
+}
+
+/**
+ * Submit a signed XDR to Soroban RPC and poll until confirmed or failed.
+ */
+export async function submitSignedXdr(
+  client: AjoChainClient,
+  signedXdr: string | { signedTxXdr: string },
+  maxAttempts = 20
+): Promise<ReceiptLink> {
+  return client.submitTransaction(signedXdr, maxAttempts);
+}
+
+export interface StoredReceipt {
+  txHash: string;
+  label: string;
+  actor: string;
+  amount: string;
+  timestamp: string;
+}
+
+const RECEIPTS_STORAGE_KEY = "ajochain_receipts_v1";
+
+export const INITIAL_LIVE_RECEIPTS: StoredReceipt[] = [
+  {
+    txHash: "aff8a24313c24fafc8dab63865a6a5baec1846cb1aafc6385b2d5c3eb5231b93",
+    label: "Circle #1 Created",
+    actor: "GAO3QWJ2TY6ER3KA2P737RD4PZ6HMLG4WDP2BBGD2RJ6LVLVWGMDGRDJ",
+    amount: "Collateral Locked (200.00 USDC)",
+    timestamp: "Live on Testnet",
+  },
+];
+
+export function loadStoredReceipts(): StoredReceipt[] {
+  if (typeof window === "undefined") return INITIAL_LIVE_RECEIPTS;
+  try {
+    const raw = window.localStorage.getItem(RECEIPTS_STORAGE_KEY);
+    if (!raw) return INITIAL_LIVE_RECEIPTS;
+    const parsed = JSON.parse(raw) as StoredReceipt[];
+    if (!Array.isArray(parsed) || parsed.length === 0) {
+      return INITIAL_LIVE_RECEIPTS;
+    }
+    const seen = new Set(parsed.map((r) => r.txHash));
+    const merged = [
+      ...parsed,
+      ...INITIAL_LIVE_RECEIPTS.filter((r) => !seen.has(r.txHash)),
+    ];
+    return merged;
+  } catch {
+    return INITIAL_LIVE_RECEIPTS;
+  }
+}
+
+export function prependStoredReceipt(receipt: StoredReceipt): StoredReceipt[] {
+  const current = loadStoredReceipts().filter((r) => r.txHash !== receipt.txHash);
+  const next = [receipt, ...current];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+  return next;
 }
