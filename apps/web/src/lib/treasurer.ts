@@ -14,15 +14,35 @@ export interface TreasurerContext {
   memberAddress?: string;
 }
 
+const COMMAND_KEYWORD_RE =
+  /^(status|help|turn|turns|order|circle|balance|ledger|payout|members)[.!?]*$/;
+const AJO_PREFIX_RE = /^(ajo\b|\/)/;
+const STELLAR_TX_HASH_RE = /\b[a-f0-9]{64}\b/;
+
+export function isTreasurerCommand(message: string): boolean {
+  const normalized = message.trim().toLowerCase();
+  if (!normalized) return false;
+  return (
+    COMMAND_KEYWORD_RE.test(normalized) ||
+    AJO_PREFIX_RE.test(normalized) ||
+    STELLAR_TX_HASH_RE.test(normalized)
+  );
+}
+
 /**
  * AI Treasurer for WhatsApp:
- * 1. Reads live circle state from Soroban (when contract ID is configured).
- * 2. Answers turn order, contribution status, and receipt verification questions.
- * 3. Uses OpenAI when OPENAI_API_KEY is set, with a fast deterministic fallback.
+ * 1. Ignores unrelated personal chats by returning `null` for non-commands.
+ * 2. Reads live circle state from Soroban (when contract ID is configured).
+ * 3. Answers turn order, contribution status, and receipt verification questions.
+ * 4. Uses OpenAI when OPENAI_API_KEY is set, with a fast deterministic fallback.
  */
 export async function handleTreasurerMessage(
   ctx: TreasurerContext
-): Promise<string> {
+): Promise<string | null> {
+  if (!isTreasurerCommand(ctx.body)) {
+    return null;
+  }
+
   const contractId = process.env.NEXT_PUBLIC_AJO_CONTRACT_ID;
   const circleId = ctx.circleId ?? BigInt(process.env.DEFAULT_AJO_CIRCLE_ID || "1");
   const network =

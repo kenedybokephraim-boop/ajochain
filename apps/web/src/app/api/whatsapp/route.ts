@@ -70,6 +70,10 @@ export async function POST(req: NextRequest) {
         body,
       });
 
+      if (!replyText || !replyText.trim()) {
+        continue;
+      }
+
       await sendWhapiText(chatId, replyText);
     }
 
