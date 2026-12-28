@@ -30,13 +30,13 @@ export default function RootLayout({
             <nav className="flex items-center gap-3 text-sm font-medium">
               <Link
                 href="/"
-                className="rounded-lg px-3 py-1.5 text-stone-600 hover:bg-stone-100 hover:text-stone-900"
+                className="hidden rounded-lg px-3 py-1.5 text-stone-600 hover:bg-stone-100 hover:text-stone-900 sm:inline-flex"
               >
                 Dashboard
               </Link>
               <Link
                 href="/create"
-                className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-white hover:bg-emerald-800"
+                className="shrink-0 whitespace-nowrap rounded-lg bg-emerald-700 px-3.5 py-1.5 text-white hover:bg-emerald-800"
               >
                 + New Circle
               </Link>

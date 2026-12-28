@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck, Clock, ArrowUpRight, Sparkles } from "lucide-react";
+import { ShieldCheck, Clock, ArrowUpRight, Sparkles, Loader2 } from "lucide-react";
 import { formatTokenAmount, shortenAddress, type Circle } from "@ajochain/sdk";
 
 interface Props {
@@ -47,9 +47,13 @@ export function CircleOverviewCard({
           type="button"
           disabled={contributing || circle.status !== "Active"}
           onClick={onContribute}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white shadow-xs hover:bg-emerald-800 disabled:opacity-50 sm:w-auto"
         >
-          <Sparkles className="h-4 w-4" />
+          {contributing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Sparkles className="h-4 w-4" />
+          )}
           {contributing
             ? "Submitting..."
             : `Pay ${formatTokenAmount(circle.contributionAmount)} USDC`}

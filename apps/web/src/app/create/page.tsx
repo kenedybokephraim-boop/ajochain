@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 import { parseTokenAmount, type ReceiptLink } from "@ajochain/sdk";
 import { WalletConnectButton } from "@/components/WalletConnectButton";
 import {
@@ -196,8 +197,9 @@ export default function CreateCirclePage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
           >
+            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {submitting ? "Submitting to Stellar Testnet…" : "Create Circle & Lock Collateral"}
           </button>
 
